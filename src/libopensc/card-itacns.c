@@ -142,15 +142,47 @@ static int itacns_get_card_name(sc_card_t *card, unsigned char *rbuf,
 	return SC_SUCCESS;
 }
 
+static char *itacns_sanitize_card_name(const u8 *buf, size_t len)
+{
+	size_t i, name_len = 0;
+	char *name;
+
+	for (i = 0; i < len && buf[i] != '\0'; i++) {
+		if (!isprint((unsigned char)buf[i]))
+			return NULL;
+		name_len++;
+	}
+
+	while (name_len > 0 && buf[name_len - 1] == ' ')
+		name_len--;
+
+	if (name_len == 0)
+		return NULL;
+
+	name = malloc(name_len + 1);
+	if (name == NULL)
+		return NULL;
+
+	memcpy(name, buf, name_len);
+	name[name_len] = '\0';
+
+	return name;
+}
+
 static void itacns_init_idemia_cns_card(sc_card_t *card)
 {
 	u8 buf[512] = {0};
+	char *name;
 
-	if (itacns_get_card_name(card, buf, sizeof(buf)) == SC_SUCCESS) {
-		DRVDATA(card)->card_name = strndup ((const char*) buf,
-						    sizeof (buf));
-		card->name = DRVDATA(card)->card_name;
-	}
+	if (itacns_get_card_name(card, buf, sizeof(buf)) != SC_SUCCESS)
+		return;
+
+	name = itacns_sanitize_card_name(buf, sizeof(buf));
+	if (name == NULL)
+		return;
+
+	DRVDATA(card)->card_name = name;
+	card->name = name;
 }
 
 static int itacns_match_cns_card(sc_card_t *card)
